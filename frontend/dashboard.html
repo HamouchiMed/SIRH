@@ -1,0 +1,599 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIRH - Tableau de bord</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f2f6ff;
+      --surface: #ffffff;
+      --primary: #2e66ff;
+      --primary-2: #5c8bff;
+      --text: #132a63;
+      --muted: #6f7da6;
+      --line: #dfe7fb;
+      --radius-xl: 24px;
+      --radius-lg: 18px;
+      --radius-md: 14px;
+      --shadow: 0 18px 40px rgba(26, 74, 184, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Poppins", Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at -10% -20%, #dbe6ff 0%, transparent 65%),
+        radial-gradient(900px 500px at 110% 120%, #dae6ff 0%, transparent 65%),
+        var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .dashboard-page {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      gap: 16px;
+      padding: clamp(8px, 1.5vh, 14px);
+    }
+
+    .sidebar {
+      background: linear-gradient(170deg, #1f4fce, #2d67f6 64%, #4d82ff);
+      color: #fff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      position: sticky;
+      top: 14px;
+      overflow: auto;
+    }
+
+    .sidebar h3 {
+      margin: 2px 10px 14px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .menu {
+      display: grid;
+      gap: 8px;
+      flex: 1;
+    }
+
+    .menu-item {
+      border: 0;
+      background: transparent;
+      color: #e8efff;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .menu-item:hover, .menu-item.active {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateX(2px);
+    }
+
+    .main {
+      background: rgba(255, 255, 255, 0.82);
+      border: 1px solid #edf2ff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      overflow: auto;
+    }
+
+    .top {
+      display: flex;
+      justify-content: space-between;
+      gap: 16px;
+      align-items: flex-start;
+      margin-bottom: 14px;
+    }
+
+    .welcome h1 {
+      margin: 0 0 6px;
+      font-size: clamp(1.1rem, 1.7vw, 1.55rem);
+    }
+
+    .welcome p { margin: 0; color: var(--muted); font-weight: 500; }
+
+    .profile {
+      position: relative;
+    }
+
+    .profile-btn {
+      border: 1px solid #dbe5ff;
+      background: #f8fbff;
+      color: #294a90;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .profile-menu {
+      position: absolute;
+      right: 0;
+      top: calc(100% + 8px);
+      width: 180px;
+      background: #fff;
+      border: 1px solid #e3ebff;
+      border-radius: 14px;
+      box-shadow: 0 14px 26px rgba(31, 80, 189, 0.16);
+      padding: 6px;
+      display: none;
+      z-index: 4;
+    }
+
+    .profile-menu.open { display: block; }
+
+    .profile-menu button {
+      width: 100%;
+      border: 0;
+      background: transparent;
+      text-align: left;
+      padding: 9px 10px;
+      border-radius: 9px;
+      color: #28488d;
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .profile-menu button:hover { background: #eff5ff; }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 12px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid #e5ecff;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 9px 20px rgba(25, 66, 161, 0.08);
+    }
+
+    .kpi-title { color: var(--muted); font-size: 0.86rem; margin: 0 0 8px; font-weight: 600; }
+    .kpi-value { margin: 0; font-size: 1.6rem; font-weight: 800; color: #17367d; }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 12px;
+    }
+
+    .stack { display: grid; gap: 12px; }
+
+    .section-title {
+      margin: 0 0 10px;
+      font-size: 1rem;
+      font-weight: 800;
+      color: #183a84;
+    }
+
+    .notif-list, .today-list {
+      margin: 0;
+      padding-left: 18px;
+      color: #2a4a90;
+      display: grid;
+      gap: 7px;
+      font-size: 0.92rem;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .action-btn {
+      border: 1px solid #dce6ff;
+      background: #f8fbff;
+      color: #1f4fce;
+      border-radius: 12px;
+      padding: 11px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: 700;
+      transition: 0.2s ease;
+    }
+
+    .action-btn:hover { transform: translateY(-2px); background: #eef4ff; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+
+    th, td {
+      text-align: left;
+      padding: 10px;
+      border-bottom: 1px solid #e9efff;
+    }
+
+    th { color: #4f659e; font-weight: 700; }
+
+    .charts {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+    }
+
+    .chart-card canvas {
+      width: 100% !important;
+      height: 210px !important;
+    }
+
+    .chart-card.full { grid-column: 1 / -1; }
+
+    .role-badge {
+      display: inline-block;
+      margin-top: 8px;
+      padding: 6px 10px;
+      border-radius: 999px;
+      background: #edf3ff;
+      color: #1f4fce;
+      font-size: 0.8rem;
+      font-weight: 700;
+      border: 1px solid #d7e4ff;
+    }
+
+    @media (max-width: 1120px) {
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .layout { grid-template-columns: 1fr; }
+      .charts { grid-template-columns: 1fr; }
+      .dashboard-page { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+      .sidebar { position: static; min-height: auto; height: auto; overflow: visible; }
+      .main { height: auto; overflow: visible; }
+      .menu { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 640px) {
+      body { height: auto; overflow: auto; }
+      .stats { grid-template-columns: 1fr; }
+      .menu { grid-template-columns: 1fr; }
+      .top { flex-direction: column; }
+      .actions { grid-template-columns: 1fr; }
+    }
+
+    @media (max-height: 820px) and (min-width: 1121px) {
+      .dashboard-page { gap: 12px; }
+      .sidebar { padding: 14px 12px; }
+      .main { padding: 12px; }
+      .top { margin-bottom: 10px; }
+      .welcome h1 { font-size: 1.2rem; }
+      .stats { gap: 10px; margin-bottom: 10px; }
+      .card { padding: 12px; }
+      .kpi-value { font-size: 1.3rem; }
+      .chart-card canvas { height: 170px !important; }
+      .notif-list, .today-list { gap: 5px; font-size: 0.88rem; }
+      th, td { padding: 8px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="dashboard-page">
+    <aside class="sidebar">
+      <h3>SIRH</h3>
+      <nav id="menu" class="menu"></nav>
+    </aside>
+
+    <main class="main">
+      <div class="top">
+        <div class="welcome">
+          <h1>Bienvenue, Mohamed<br/>Voici un aperçu de votre système RH aujourd&rsquo;hui.</h1>
+          <span id="roleBadge" class="role-badge"></span>
+        </div>
+
+        <div class="profile">
+          <button id="profileBtn" class="profile-btn" type="button">Mohamed ▾</button>
+          <div id="profileMenu" class="profile-menu">
+            <button type="button">Profil</button>
+            <button type="button">Paramètres</button>
+            <button type="button">Notifications</button>
+            <button id="logoutTop" type="button">Déconnexion</button>
+          </div>
+        </div>
+      </div>
+
+      <section class="stats">
+        <article class="card"><p class="kpi-title">Total Employés</p><p id="kTotalEmployees" class="kpi-value">0</p></article>
+        <article class="card"><p class="kpi-title">Employés on Leave</p><p id="kOnLeave" class="kpi-value">0</p></article>
+        <article class="card"><p class="kpi-title">Présence Aujourd'hui</p><p id="kAttendance" class="kpi-value">0%</p></article>
+        <article class="card"><p class="kpi-title">Demandes de congé en attente</p><p id="kPendingLeaves" class="kpi-value">0</p></article>
+      </section>
+
+      <section class="layout">
+        <div class="stack">
+          <article class="card">
+            <h2 class="section-title">Aperçu des employés</h2>
+            <table>
+              <thead>
+                <tr><th>Nom</th><th>Département</th><th>Poste</th></tr>
+              </thead>
+              <tbody id="recentEmployeesBody"></tbody>
+            </table>
+          </article>
+
+          <article class="card">
+            <h2 class="section-title">Charts & Analytics</h2>
+            <div class="charts">
+              <div class="card chart-card" style="padding:10px;">
+                <canvas id="growthChart"></canvas>
+              </div>
+              <div class="card chart-card" style="padding:10px;">
+                <canvas id="leaveChart"></canvas>
+              </div>
+              <div class="card chart-card full" style="padding:10px;">
+                <canvas id="deptChart"></canvas>
+              </div>
+            </div>
+          </article>
+        </div>
+
+        <div class="stack">
+          <article class="card">
+            <h2 class="section-title">Notifications</h2>
+            <ul id="notificationsList" class="notif-list"></ul>
+          </article>
+
+          <article class="card">
+            <h2 class="section-title">Actions rapides</h2>
+            <div class="actions">
+              <button class="action-btn" type="button">Ajouter un employé</button>
+              <button class="action-btn" type="button">Créer un contrat</button>
+              <button class="action-btn" type="button">Approuver un congé</button>
+              <button class="action-btn" type="button">Générer un rapport</button>
+            </div>
+          </article>
+
+          <article class="card">
+            <h2 class="section-title">Aujourd'hui</h2>
+            <ul id="todayList" class="today-list"></ul>
+          </article>
+        </div>
+      </section>
+    </main>
+  </section>
+
+  <script>
+    (function () {
+      const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3002' : '';
+      async function api(path, opts) {
+        const res = await fetch(API_BASE + path, opts);
+        if (!res.ok) throw new Error(await res.text());
+        return res.json();
+      }
+      const currentUser = {
+        name: sessionStorage.getItem('sirh_user_name') || 'Mohamed',
+        role: sessionStorage.getItem('sirh_user_role') || 'hr_admin'
+      };
+
+      const roles = {
+        hr_admin: {
+          label: 'HR Admin',
+          menu: ['Tableau de bord', 'Employés', 'Départements', 'Présence', 'Gestion des congés', 'Paie', 'Rapports', 'Paramètres', 'Déconnexion']
+        },
+        manager: {
+          label: 'Manager',
+          menu: ['Tableau de bord', 'Employés', 'Présence', 'Gestion des congés', 'Rapports', 'Paramètres', 'Déconnexion']
+        },
+        employee: {
+          label: 'Employee',
+          menu: ['Tableau de bord', 'Présence', 'Gestion des congés', 'Paie', 'Paramètres', 'Déconnexion']
+        }
+      };
+
+      if (sessionStorage.getItem('sirh_logged_in') !== '1') {
+        window.location.href = './index.html';
+        return;
+      }
+
+      const menu = document.getElementById('menu');
+      const roleBadge = document.getElementById('roleBadge');
+      const profileBtn = document.getElementById('profileBtn');
+      const profileMenu = document.getElementById('profileMenu');
+      const logoutTop = document.getElementById('logoutTop');
+
+      roleBadge.textContent = 'Rôle : ' + roles[currentUser.role].label;
+      profileBtn.textContent = currentUser.name + ' ▾';
+
+      roles[currentUser.role].menu.forEach(function (item, index) {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-item' + (index === 0 ? ' active' : '');
+        btn.textContent = item;
+        btn.addEventListener('click', function () {
+          if (item === 'Employés') {
+            window.location.href = './employees.html';
+            return;
+          }
+          if (item === 'Départements') {
+            window.location.href = './departments.html';
+            return;
+          }
+          if (item === 'Présence') {
+            window.location.href = './attendance.html';
+            return;
+          }
+          if (item === 'Gestion des congés') {
+            window.location.href = './leave-management.html';
+            return;
+          }
+          if (item === 'Paie') {
+            window.location.href = './payroll.html';
+            return;
+          }
+          if (item === 'Rapports') {
+            window.location.href = './reports.html';
+            return;
+          }
+          if (item === 'Paramètres') {
+            window.location.href = './settings.html';
+            return;
+          }
+          if (item === 'Tableau de bord') {
+            window.location.href = './dashboard.html';
+            return;
+          }
+          if (item === 'Déconnexion') {
+            logout();
+            return;
+          }
+          menu.querySelectorAll('.menu-item').forEach(function (el) { el.classList.remove('active'); });
+          btn.classList.add('active');
+        });
+        menu.appendChild(btn);
+      });
+
+      function logout() {
+        sessionStorage.removeItem('sirh_logged_in');
+        sessionStorage.removeItem('sirh_user_name');
+        sessionStorage.removeItem('sirh_user_role');
+        window.location.href = './index.html';
+      }
+
+      profileBtn.addEventListener('click', function () {
+        profileMenu.classList.toggle('open');
+      });
+
+      document.addEventListener('click', function (event) {
+        if (!profileBtn.contains(event.target) && !profileMenu.contains(event.target)) {
+          profileMenu.classList.remove('open');
+        }
+      });
+
+      logoutTop.addEventListener('click', logout);
+
+      const growthChart = new Chart(document.getElementById('growthChart'), {
+        type: 'line',
+        data: {
+          labels: ['Jan', 'Feb', 'Mar', 'Apr'],
+          datasets: [{
+            label: 'Employee Growth',
+            data: [40, 45, 50, 58],
+            borderColor: '#2e66ff',
+            backgroundColor: 'rgba(46, 102, 255, 0.15)',
+            tension: 0.35,
+            fill: true,
+            pointRadius: 4
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      const leaveChart = new Chart(document.getElementById('leaveChart'), {
+        type: 'bar',
+        data: {
+          labels: ['En attente', 'Approuvé', 'Rejeté'],
+          datasets: [{
+            label: 'Leave Statistics',
+            data: [3, 16, 2],
+            backgroundColor: ['#f59e0b', '#12b76a', '#ef4444'],
+            borderRadius: 8
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      const deptChart = new Chart(document.getElementById('deptChart'), {
+        type: 'doughnut',
+        data: {
+          labels: ['HR', 'IT', 'Finance', 'Operations'],
+          datasets: [{
+            label: 'Département Distribution',
+            data: [22, 44, 28, 34],
+            backgroundColor: ['#2e66ff', '#5c8bff', '#9db9ff', '#c8d9ff'],
+            borderWidth: 1
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+
+      async function loadSummary() {
+        const data = await api('/api/dashboard/summary');
+        document.getElementById('kTotalEmployees').textContent = data.cards.totalEmployees;
+        document.getElementById('kOnLeave').textContent = data.cards.employeesOnLeave;
+        document.getElementById('kAttendance').textContent = data.cards.attendanceTodayPercent + '%';
+        document.getElementById('kPendingLeaves').textContent = data.cards.pendingLeaveRequests;
+
+        const tbody = document.getElementById('recentEmployeesBody');
+        tbody.innerHTML = '';
+        data.recentEmployees.forEach(function (r) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td>' + r.name + '</td><td>' + (r.department || 'N/A') + '</td><td>' + (r.position_title || 'Employee') + '</td>';
+          tbody.appendChild(tr);
+        });
+        if (!data.recentEmployees.length) {
+          tbody.innerHTML = '<tr><td colspan="3">No employees found.</td></tr>';
+        }
+
+        const notifications = document.getElementById('notificationsList');
+        notifications.innerHTML = '';
+        const notifItems = [
+          data.cards.pendingLeaveRequests + ' leave requests waiting for approval',
+          data.today.absent + ' absences recorded today',
+          'Présence issues to review',
+          'Missing employee documents'
+        ];
+        notifItems.forEach(function (n) {
+          const li = document.createElement('li');
+          li.textContent = n;
+          notifications.appendChild(li);
+        });
+
+        const today = document.getElementById('todayList');
+        today.innerHTML = '';
+        [
+          data.today.absent + ' employees absent',
+          data.today.pendingLeaves + ' leave requests pending',
+          data.today.newEmployees + ' new employee added',
+          data.today.meetings + ' meetings scheduled'
+        ].forEach(function (t) {
+          const li = document.createElement('li');
+          li.textContent = t;
+          today.appendChild(li);
+        });
+
+        leaveChart.data.datasets[0].data = [
+          Number((data.leaveBreakdown.find(function (x) { return x.status === 'Pending'; }) || {}).total || 0),
+          Number((data.leaveBreakdown.find(function (x) { return x.status === 'Approved'; }) || {}).total || 0),
+          Number((data.leaveBreakdown.find(function (x) { return x.status === 'Rejected'; }) || {}).total || 0)
+        ];
+        leaveChart.update();
+
+        deptChart.data.labels = data.departmentDistribution.map(function (x) { return x.name; });
+        deptChart.data.datasets[0].data = data.departmentDistribution.map(function (x) { return x.total; });
+        deptChart.update();
+      }
+
+      loadSummary().catch(function () {});
+    })();
+  </script>
+</body>
+</html>
+
+
+
+
+
+
+
+

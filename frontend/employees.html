@@ -1,0 +1,902 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIRH - Gestion des employés</title>
+  <style>
+    :root {
+      --bg: #f2f6ff;
+      --surface: #ffffff;
+      --primary: #2e66ff;
+      --primary-2: #5c8bff;
+      --text: #132a63;
+      --muted: #6f7da6;
+      --line: #dfe7fb;
+      --ok-bg: #e9f9f1;
+      --ok: #12b76a;
+      --warn-bg: #fff7e6;
+      --warn: #f59e0b;
+      --danger-bg: #ffecec;
+      --danger: #ef4444;
+      --shadow: 0 18px 40px rgba(26, 74, 184, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Poppins", Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at -10% -20%, #dbe6ff 0%, transparent 65%),
+        radial-gradient(900px 500px at 110% 120%, #dae6ff 0%, transparent 65%),
+        var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .page {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      gap: 16px;
+      padding: clamp(8px, 1.5vh, 14px);
+    }
+
+    .sidebar {
+      background: linear-gradient(170deg, #1f4fce, #2d67f6 64%, #4d82ff);
+      color: #fff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      position: sticky;
+      top: 14px;
+      overflow: auto;
+    }
+
+    .sidebar h3 {
+      margin: 2px 10px 14px;
+      font-size: 1rem;
+      font-weight: 800;
+    }
+
+    .menu { display: grid; gap: 8px; flex: 1; }
+
+    .menu-item {
+      border: 0;
+      background: transparent;
+      color: #e8efff;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .menu-item:hover, .menu-item.active {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateX(2px);
+    }
+
+    .main {
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid #edf2ff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      overflow: auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .header h1 {
+      margin: 0;
+      font-size: clamp(1.1rem, 1.8vw, 1.5rem);
+    }
+
+    .btn {
+      border: 1px solid #d7e4ff;
+      background: #f5f9ff;
+      color: #204da5;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); background: #edf4ff; }
+
+    .btn.primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      border: 0;
+      color: #fff;
+      box-shadow: 0 10px 20px rgba(46, 102, 255, 0.3);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid #e5ecff;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 9px 20px rgba(25, 66, 161, 0.08);
+    }
+
+    .kpi-title { margin: 0 0 6px; color: var(--muted); font-size: 0.86rem; font-weight: 600; }
+    .kpi-value { margin: 0; font-size: 1.5rem; font-weight: 800; color: #17367d; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.4fr repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .search, .select {
+      width: 100%;
+      height: 44px;
+      border: 1px solid #dbe5ff;
+      border-radius: 12px;
+      background: #fbfdff;
+      padding: 0 12px;
+      color: #23417f;
+      font-size: 0.93rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search:focus, .select:focus {
+      border-color: #87abff;
+      box-shadow: 0 0 0 4px rgba(46, 102, 255, 0.12);
+    }
+
+    .table-wrap {
+      background: #fff;
+      border: 1px solid #e5ecff;
+      border-radius: 16px;
+      box-shadow: 0 9px 20px rgba(25, 66, 161, 0.06);
+      overflow: auto;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      min-width: 940px;
+    }
+
+    th, td {
+      padding: 11px;
+      text-align: left;
+      border-bottom: 1px solid #edf2ff;
+      font-size: 0.92rem;
+      color: #254483;
+      vertical-align: middle;
+    }
+
+    th {
+      color: #4f659e;
+      font-weight: 700;
+      background: #f9fbff;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .photo {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: linear-gradient(140deg, #8fb1ff, #5c8bff);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: 0.8rem;
+    }
+
+    .status {
+      display: inline-block;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-weight: 700;
+      font-size: 0.79rem;
+      border: 1px solid transparent;
+    }
+
+    .status.active { background: var(--ok-bg); color: var(--ok); border-color: #b8ebd2; }
+    .status.on-leave { background: var(--warn-bg); color: var(--warn); border-color: #ffe1a6; }
+    .status.inactive { background: var(--danger-bg); color: var(--danger); border-color: #ffc9c9; }
+
+    .actions { display: flex; gap: 6px; }
+
+    .action-btn {
+      border: 1px solid #d8e4ff;
+      background: #f7faff;
+      color: #2450af;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .action-btn.delete {
+      color: #b42318;
+      background: #fff3f2;
+      border-color: #ffd7d2;
+    }
+
+    .footer-bar {
+      margin-top: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .export { display: flex; gap: 8px; }
+
+    .pagination {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .page-btn {
+      border: 1px solid #d7e4ff;
+      background: #fff;
+      color: #2852b2;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 38px;
+    }
+
+    .page-btn.active { background: #eaf1ff; }
+    .page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 27, 71, 0.45);
+      backdrop-filter: blur(2px);
+      display: none;
+      place-items: center;
+      padding: 14px;
+      z-index: 20;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      background: #fff;
+      border-radius: 20px;
+      border: 1px solid #e5ecff;
+      box-shadow: 0 20px 46px rgba(20, 56, 147, 0.3);
+      padding: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .modal-head h2 {
+      margin: 0;
+      font-size: 1.1rem;
+    }
+
+    .close-btn {
+      border: 1px solid #d7e4ff;
+      background: #f5f9ff;
+      color: #2450af;
+      border-radius: 10px;
+      padding: 6px 10px;
+      cursor: pointer;
+      font-weight: 700;
+    }
+
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+    }
+
+    .field {
+      display: grid;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 0.84rem;
+      color: #4a629d;
+      font-weight: 600;
+    }
+
+    .field input, .field select {
+      width: 100%;
+      height: 40px;
+      border: 1px solid #dbe5ff;
+      border-radius: 10px;
+      background: #fbfdff;
+      padding: 0 10px;
+      color: #23417f;
+      outline: none;
+    }
+
+    .field input:focus, .field select:focus {
+      border-color: #87abff;
+      box-shadow: 0 0 0 3px rgba(46, 102, 255, 0.12);
+    }
+
+    .modal-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    @media (max-width: 1120px) {
+      .page { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+      .sidebar { position: static; min-height: auto; height: auto; overflow: visible; }
+      .main { height: auto; overflow: visible; }
+      .menu { grid-template-columns: 1fr 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .controls { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      body { height: auto; overflow: auto; }
+      .stats { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+      .menu { grid-template-columns: 1fr; }
+      .form-grid { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (max-height: 820px) and (min-width: 1121px) {
+      .page { gap: 12px; }
+      .sidebar { padding: 14px 12px; }
+      .main { padding: 12px; }
+      .header { margin-bottom: 10px; }
+      .header h1 { font-size: 1.2rem; }
+      .stats { gap: 8px; margin-bottom: 10px; }
+      .card { padding: 10px; }
+      .kpi-value { font-size: 1.25rem; }
+      .controls { gap: 8px; margin-bottom: 10px; }
+      .search, .select { height: 40px; }
+      th, td { padding: 8px; font-size: 0.86rem; }
+      .action-btn { padding: 5px 8px; font-size: 0.75rem; }
+      .footer-bar { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="page">
+    <aside class="sidebar">
+      <h3>SIRH</h3>
+      <nav id="menu" class="menu"></nav>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Gestion des employés</h1>
+        <button id="openModalBtn" class="btn primary" type="button">+ Ajouter un employé</button>
+      </header>
+
+      <section class="stats">
+        <article class="card"><p class="kpi-title">Total Employés</p><p class="kpi-value" id="kpiTotal">0</p></article>
+        <article class="card"><p class="kpi-title">Active Employés</p><p class="kpi-value" id="kpiActive">0</p></article>
+        <article class="card"><p class="kpi-title">Employés on Leave</p><p class="kpi-value" id="kpiLeave">0</p></article>
+        <article class="card"><p class="kpi-title">New Employés This Month</p><p class="kpi-value" id="kpiNewMonth">0</p></article>
+      </section>
+
+      <section class="controls">
+        <input id="searchInput" class="search" type="text" placeholder="Rechercher un employé..." />
+        <select id="departmentFilter" class="select">
+          <option value="">Département</option>
+        </select>
+        <select id="positionFilter" class="select">
+          <option value="">Poste</option>
+        </select>
+        <select id="statusFilter" class="select">
+          <option value="">Statut</option>
+          <option value="Active">Active</option>
+          <option value="On Leave">On Leave</option>
+          <option value="Inactive">Inactive</option>
+        </select>
+      </section>
+
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Photo</th>
+              <th>Nom</th>
+              <th>Département</th>
+              <th>Poste</th>
+              <th>Statut</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="employeesTbody"></tbody>
+        </table>
+      </section>
+
+      <div class="footer-bar">
+        <div class="export">
+          <button id="exportPdfBtn" class="btn" type="button">Exporter en PDF</button>
+          <button id="exportExcelBtn" class="btn" type="button">Exporter en Excel</button>
+        </div>
+
+        <div class="pagination">
+          <button id="prevBtn" class="page-btn" type="button">&lt; Previous</button>
+          <button class="page-btn" data-page="1" type="button">1</button>
+          <button class="page-btn" data-page="2" type="button">2</button>
+          <button class="page-btn" data-page="3" type="button">3</button>
+          <button id="nextBtn" class="page-btn" type="button">Next &gt;</button>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <div id="modalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Ajouter un employé</h2>
+        <button id="closeModalBtn" class="close-btn" type="button">Fermer</button>
+      </div>
+
+      <form id="employeeForm" novalidate>
+        <div class="form-grid">
+          <div class="field"><label for="firstName">First Nom</label><input id="firstName" required /></div>
+          <div class="field"><label for="lastName">Last Nom</label><input id="lastName" required /></div>
+          <div class="field"><label for="email">Email</label><input id="email" type="email" required /></div>
+          <div class="field"><label for="phone">Phone</label><input id="phone" required /></div>
+          <div class="field"><label for="department">Département</label><input id="department" required /></div>
+          <div class="field"><label for="position">Poste</label><input id="position" required /></div>
+          <div class="field"><label for="salary">Salary</label><input id="salary" type="number" min="0" required /></div>
+          <div class="field"><label for="hireDate">Hire Date</label><input id="hireDate" type="date" required /></div>
+          <div class="field"><label for="contractType">Contract Type</label><input id="contractType" required /></div>
+          <div class="field"><label for="status">Statut</label>
+            <select id="status" required>
+              <option value="Active">Active</option>
+              <option value="On Leave">On Leave</option>
+              <option value="Inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-actions">
+          <button class="btn" id="cancelModalBtn" type="button">Annuler</button>
+          <button class="btn primary" type="submit">Enregistrer Employee</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      window.__EMPLOYEES_NATIVE_DB = true;
+      if (sessionStorage.getItem('sirh_logged_in') !== '1') {
+        window.location.href = './index.html';
+        return;
+      }
+
+      const state = {
+        currentRole : sessionStorage.getItem('sirh_user_role') || 'hr_admin',
+        page: 1,
+        pageSize: 5,
+        employees: [
+          { id: 1, firstName: 'Sara', lastName: 'Ali', department: 'HR', position: 'Manager', status: 'Active', hireDate: '2026-02-11', email: 'sara@company.com' },
+          { id: 2, firstName: 'Ahmed', lastName: 'Omar', department: 'IT', position: 'Developer', status: 'Active', hireDate: '2025-08-22', email: 'ahmed@company.com' },
+          { id: 3, firstName: 'Lina', lastName: 'Karim', department: 'Finance', position: 'Accountant', status: 'On Leave', hireDate: '2026-03-01', email: 'lina@company.com' },
+          { id: 4, firstName: 'Yassine', lastName: 'Naji', department: 'IT', position: 'QA Engineer', status: 'Inactive', hireDate: '2024-04-18', email: 'yassine@company.com' },
+          { id: 5, firstName: 'Salma', lastName: 'Bouzid', department: 'HR', position: 'Recruiter', status: 'Active', hireDate: '2026-03-03', email: 'salma@company.com' },
+          { id: 6, firstName: 'Imane', lastName: 'Rami', department: 'Operations', position: 'Coordinator', status: 'Active', hireDate: '2026-01-15', email: 'imane@company.com' },
+          { id: 7, firstName: 'Hamza', lastName: 'Lahlou', department: 'Finance', position: 'Controller', status: 'On Leave', hireDate: '2025-11-19', email: 'hamza@company.com' }
+        ]
+      };
+
+      const roles = {
+        hr_admin: ['Tableau de bord', 'Employés', 'Départements', 'Présence', 'Gestion des congés', 'Paie', 'Rapports', 'Paramètres', 'Déconnexion'],
+        manager: ['Tableau de bord', 'Employés', 'Présence', 'Gestion des congés', 'Rapports', 'Paramètres', 'Déconnexion'],
+        employee: ['Tableau de bord', 'Présence', 'Gestion des congés', 'Paie', 'Paramètres', 'Déconnexion']
+      };
+
+      const menuEl = document.getElementById('menu');
+      const tbody = document.getElementById('employeesTbody');
+      const searchInput = document.getElementById('searchInput');
+      const departmentFilter = document.getElementById('departmentFilter');
+      const positionFilter = document.getElementById('positionFilter');
+      const statusFilter = document.getElementById('statusFilter');
+      const kpiTotal = document.getElementById('kpiTotal');
+      const kpiActive = document.getElementById('kpiActive');
+      const kpiLeave = document.getElementById('kpiLeave');
+      const kpiNewMonth = document.getElementById('kpiNewMonth');
+      const modalBackdrop = document.getElementById('modalBackdrop');
+      const openModalBtn = document.getElementById('openModalBtn');
+      const closeModalBtn = document.getElementById('closeModalBtn');
+      const cancelModalBtn = document.getElementById('cancelModalBtn');
+      const employeeForm = document.getElementById('employeeForm');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const exportPdfBtn = document.getElementById('exportPdfBtn');
+      const exportExcelBtn = document.getElementById('exportExcelBtn');
+      const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3002' : '';
+
+      async function fetchEmployeesFromDb() {
+        const response = await fetch(API_BASE + '/api/employees');
+        if (!response.ok) throw new Error('Échoué to load employees from DB');
+        const rows = await response.json();
+        return rows.map(function (row) {
+          const parts = ((row.first_name || '') + ' ' + (row.last_name || '')).trim().split(/\s+/);
+          return {
+            id: Number(row.id),
+            firstName: row.first_name || parts[0] || '',
+            lastName: row.last_name || parts.slice(1).join(' ') || '',
+            department: row.department || 'General',
+            position: row.position_title || 'Employee',
+            status: row.status || 'Active',
+            hireDate: '',
+            email: row.email || ''
+          };
+        });
+      }
+
+      function initials(first, last) {
+        return ((first || '').charAt(0) + (last || '').charAt(0)).toUpperCase();
+      }
+
+      function statusClass(value) {
+        if (value === 'Active') return 'active';
+        if (value === 'On Leave') return 'on-leave';
+        return 'inactive';
+      }
+
+      function filteredEmployees() {
+        const q = searchInput.value.trim().toLowerCase();
+        const d = departmentFilter.value;
+        const p = positionFilter.value;
+        const s = statusFilter.value;
+
+        return state.employees.filter(function (emp) {
+          const fullNom = (emp.firstName + ' ' + emp.lastName).toLowerCase();
+          const matchSearch = !q || fullNom.includes(q) || emp.email.toLowerCase().includes(q);
+          const matchDépartement = !d || emp.department === d;
+          const matchPoste = !p || emp.position === p;
+          const matchStatut = !s || emp.status === s;
+          return matchSearch && matchDépartement && matchPoste && matchStatut;
+        });
+      }
+
+      function updateFilters() {
+        const departments = Array.from(new Set(state.employees.map(function (e) { return e.department; }))).sort();
+        const positions = Array.from(new Set(state.employees.map(function (e) { return e.position; }))).sort();
+
+        const depCurrent = departmentFilter.value;
+        const posCurrent = positionFilter.value;
+
+        departmentFilter.innerHTML = '<option value="">Département</option>';
+        positionFilter.innerHTML = '<option value="">Poste</option>';
+
+        departments.forEach(function (dep) {
+          const option = document.createElement('option');
+          option.value = dep;
+          option.textContent = dep;
+          departmentFilter.appendChild(option);
+        });
+
+        positions.forEach(function (pos) {
+          const option = document.createElement('option');
+          option.value = pos;
+          option.textContent = pos;
+          positionFilter.appendChild(option);
+        });
+
+        if (departments.includes(depCurrent)) departmentFilter.value = depCurrent;
+        if (positions.includes(posCurrent)) positionFilter.value = posCurrent;
+      }
+
+      function updateStats() {
+        const all = state.employees;
+        const now = new Date();
+        const thisMonth = now.getMonth();
+        const thisYear = now.getFullYear();
+
+        kpiTotal.textContent = String(all.length);
+        kpiActive.textContent = String(all.filter(function (e) { return e.status === 'Active'; }).length);
+        kpiLeave.textContent = String(all.filter(function (e) { return e.status === 'On Leave'; }).length);
+        kpiNewMonth.textContent = String(all.filter(function (e) {
+          const d = new Date(e.hireDate);
+          return d.getFullYear() === thisYear && d.getMonth() === thisMonth;
+        }).length);
+      }
+
+      function updatePagination(filtered) {
+        const pages = 3;
+        if (state.page > pages) state.page = pages;
+        if (state.page < 1) state.page = 1;
+
+        document.querySelectorAll('[data-page]').forEach(function (btn) {
+          const p = Number(btn.getAttribute('data-page'));
+          btn.classList.toggle('active', p === state.page);
+        });
+
+        prevBtn.disabled = state.page === 1;
+        nextBtn.disabled = state.page === pages;
+
+        const totalPages = Math.max(1, Math.ceil(filtered.length / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+      }
+
+      function renderTable() {
+        const filtered = filteredEmployees();
+        updatePagination(filtered);
+
+        const start = (state.page - 1) * state.pageSize;
+        const rows = filtered.slice(start, start + state.pageSize);
+
+        tbody.innerHTML = '';
+
+        if (!rows.length) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td colspan="6" style="text-align:center;color:#6f7da6;">No employees found.</td>';
+          tbody.appendChild(tr);
+          return;
+        }
+
+        rows.forEach(function (emp) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = [
+            '<td><div class="photo">' + initials(emp.firstName, emp.lastName) + '</div></td>',
+            '<td>' + emp.firstName + ' ' + emp.lastName + '</td>',
+            '<td>' + emp.department + '</td>',
+            '<td>' + emp.position + '</td>',
+            '<td><span class="status ' + statusClass(emp.status) + '">' + emp.status + '</span></td>',
+            '<td><div class="actions"><button class="action-btn" data-act="view" data-id="' + emp.id + '">Voir</button><button class="action-btn" data-act="edit" data-id="' + emp.id + '">Modifier</button><button class="action-btn delete" data-act="delete" data-id="' + emp.id + '">Supprimer</button></div></td>'
+          ].join('');
+          tbody.appendChild(tr);
+        });
+      }
+
+      function renderMenu() {
+        menuEl.innerHTML = '';
+        (roles[state.currentRole] || roles.hr_admin).forEach(function (item) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'menu-item' + (item === 'Employés' ? ' active' : '');
+          btn.textContent = item;
+          btn.addEventListener('click', function () {
+            if (item === 'Tableau de bord') {
+              window.location.href = './dashboard.html';
+              return;
+            }
+            if (item === 'Employés') {
+              window.location.href = './employees.html';
+              return;
+            }
+            if (item === 'Départements') {
+              window.location.href = './departments.html';
+              return;
+            }
+            if (item === 'Présence') {
+              window.location.href = './attendance.html';
+              return;
+            }
+            if (item === 'Gestion des congés') {
+              window.location.href = './leave-management.html';
+              return;
+            }
+            if (item === 'Paie') {
+              window.location.href = './payroll.html';
+              return;
+            }
+            if (item === 'Rapports') {
+              window.location.href = './reports.html';
+              return;
+            }
+            if (item === 'Paramètres') {
+              window.location.href = './settings.html';
+              return;
+            }
+            if (item === 'Déconnexion') {
+              sessionStorage.clear();
+              window.location.href = './index.html';
+            }
+          });
+          menuEl.appendChild(btn);
+        });
+      }
+
+      function openModal() {
+        modalBackdrop.classList.add('open');
+        modalBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeModal() {
+        modalBackdrop.classList.remove('open');
+        modalBackdrop.setAttribute('aria-hidden', 'true');
+        employeeForm.reset();
+      }
+
+      function csvEscape(value) {
+        const s = String(value == null ? '' : value);
+        return '"' + s.replace(/"/g, '""') + '"';
+      }
+
+      function exportToExcel() {
+        const headers = ['First Nom', 'Last Nom', 'Email', 'Département', 'Poste', 'Statut', 'Hire Date'];
+        const rows = state.employees.map(function (e) {
+          return [e.firstName, e.lastName, e.email, e.department, e.position, e.status, e.hireDate];
+        });
+
+        const csv = [headers].concat(rows).map(function (line) {
+          return line.map(csvEscape).join(',');
+        }).join('\n');
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'employees_export.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      function exportToPdf() {
+        window.print();
+      }
+
+      searchInput.addEventListener('input', function () { state.page = 1; renderTable(); });
+      departmentFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+      positionFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+      statusFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+
+      document.querySelectorAll('[data-page]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.page = Number(btn.getAttribute('data-page'));
+          renderTable();
+        });
+      });
+
+      prevBtn.addEventListener('click', function () { if (state.page > 1) { state.page -= 1; renderTable(); } });
+      nextBtn.addEventListener('click', function () { state.page += 1; renderTable(); });
+
+      tbody.addEventListener('click', function (event) {
+        const target = event.target;
+        if (!target || !target.dataset || !target.dataset.act) return;
+        const id = Number(target.dataset.id);
+        const action = target.dataset.act;
+
+        if (action === 'delete') {
+          state.employees = state.employees.filter(function (e) { return e.id !== id; });
+          updateFilters();
+          updateStats();
+          renderTable();
+          return;
+        }
+
+        if (action === 'view' || action === 'edit') {
+          alert(action.toUpperCase() + ' action for employee ID ' + id + ' (demo).');
+        }
+      });
+
+      openModalBtn.addEventListener('click', openModal);
+      closeModalBtn.addEventListener('click', closeModal);
+      cancelModalBtn.addEventListener('click', closeModal);
+      modalBackdrop.addEventListener('click', function (event) {
+        if (event.target === modalBackdrop) closeModal();
+      });
+
+      employeeForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        const newEmployee = {
+          id: Date.now(),
+          firstName: document.getElementById('firstName').value.trim(),
+          lastName: document.getElementById('lastName').value.trim(),
+          email: document.getElementById('email').value.trim(),
+          phone: document.getElementById('phone').value.trim(),
+          department: document.getElementById('department').value.trim(),
+          position: document.getElementById('position').value.trim(),
+          salary: document.getElementById('salary').value.trim(),
+          hireDate: document.getElementById('hireDate').value,
+          contractType: document.getElementById('contractType').value.trim(),
+          status: document.getElementById('status').value
+        };
+
+        if (!newEmployee.firstName || !newEmployee.lastName || !newEmployee.email || !newEmployee.department || !newEmployee.position || !newEmployee.hireDate) {
+          alert('Please fill required fields.');
+          return;
+        }
+
+        try {
+          const saveResponse = await fetch(API_BASE + '/api/employees', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              firstName: newEmployee.firstName,
+              lastName: newEmployee.lastName,
+              email: newEmployee.email,
+              phone: newEmployee.phone,
+              department: newEmployee.department,
+              position: newEmployee.position,
+              salary: newEmployee.salary,
+              hireDate: newEmployee.hireDate,
+              contractType: newEmployee.contractType,
+              status: newEmployee.status
+            })
+          });
+          if (!saveResponse.ok) throw new Error('DB save failed');
+          state.employees = await fetchEmployeesFromDb();
+        } catch (_err) {
+          alert('Échoué to save to database. Check backend on http://localhost:3002');
+          return;
+        }
+
+        updateFilters();
+        updateStats();
+        state.page = 1;
+        renderTable();
+        closeModal();
+      });
+
+      exportPdfBtn.addEventListener('click', exportToPdf);
+      exportExcelBtn.addEventListener('click', exportToExcel);
+
+      async function init() {
+        renderMenu();
+        try {
+          state.employees = await fetchEmployeesFromDb();
+        } catch (_err) {
+          alert('Could not load employees from DB. Open backend and use http://localhost:3002/employees.html');
+        }
+        updateFilters();
+        updateStats();
+        renderTable();
+      }
+
+      init();
+    })();
+  </script>
+  <script src="./js/db-sync.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+

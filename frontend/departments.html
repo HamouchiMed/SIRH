@@ -1,0 +1,953 @@
+﻿<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SIRH - Gestion des départements</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    :root {
+      --bg: #f2f6ff;
+      --surface: #ffffff;
+      --primary: #2e66ff;
+      --primary-2: #5c8bff;
+      --text: #132a63;
+      --muted: #6f7da6;
+      --line: #dfe7fb;
+      --shadow: 0 18px 40px rgba(26, 74, 184, 0.12);
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", "Poppins", Arial, sans-serif;
+      background:
+        radial-gradient(900px 500px at -10% -20%, #dbe6ff 0%, transparent 65%),
+        radial-gradient(900px 500px at 110% 120%, #dae6ff 0%, transparent 65%),
+        var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    .page {
+      height: 100vh;
+      display: grid;
+      grid-template-columns: 250px 1fr;
+      gap: 16px;
+      padding: clamp(8px, 1.5vh, 14px);
+    }
+
+    .sidebar {
+      background: linear-gradient(170deg, #1f4fce, #2d67f6 64%, #4d82ff);
+      color: #fff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 18px 14px;
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      position: sticky;
+      top: 14px;
+      overflow: auto;
+    }
+
+    .sidebar h3 { margin: 2px 10px 14px; font-size: 1rem; font-weight: 800; }
+    .menu { display: grid; gap: 8px; flex: 1; }
+
+    .menu-item {
+      border: 0;
+      background: transparent;
+      color: #e8efff;
+      text-align: left;
+      padding: 11px 12px;
+      border-radius: 12px;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .menu-item:hover, .menu-item.active {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateX(2px);
+    }
+
+    .main {
+      background: rgba(255, 255, 255, 0.84);
+      border: 1px solid #edf2ff;
+      border-radius: 24px;
+      box-shadow: var(--shadow);
+      padding: 16px;
+      height: calc(100vh - clamp(16px, 3vh, 28px));
+      overflow: auto;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .header h1 { margin: 0; font-size: clamp(1.1rem, 1.8vw, 1.5rem); }
+
+    .btn {
+      border: 1px solid #d7e4ff;
+      background: #f5f9ff;
+      color: #204da5;
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: 0.2s ease;
+    }
+
+    .btn:hover { transform: translateY(-1px); background: #edf4ff; }
+
+    .btn.primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      border: 0;
+      color: #fff;
+      box-shadow: 0 10px 20px rgba(46, 102, 255, 0.3);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid #e5ecff;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 9px 20px rgba(25, 66, 161, 0.08);
+    }
+
+    .kpi-title { margin: 0 0 6px; color: var(--muted); font-size: 0.86rem; font-weight: 600; }
+    .kpi-value { margin: 0; font-size: 1.5rem; font-weight: 800; color: #17367d; }
+
+    .controls {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .search, .select, .date-input {
+      width: 100%;
+      height: 44px;
+      border: 1px solid #dbe5ff;
+      border-radius: 12px;
+      background: #fbfdff;
+      padding: 0 12px;
+      color: #23417f;
+      font-size: 0.93rem;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .search:focus, .select:focus, .date-input:focus {
+      border-color: #87abff;
+      box-shadow: 0 0 0 4px rgba(46, 102, 255, 0.12);
+    }
+
+    .bulk-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .bulk-actions { display: flex; gap: 8px; }
+
+    .table-wrap {
+      background: #fff;
+      border: 1px solid #e5ecff;
+      border-radius: 16px;
+      box-shadow: 0 9px 20px rgba(25, 66, 161, 0.06);
+      overflow: auto;
+    }
+
+    table { width: 100%; border-collapse: collapse; min-width: 920px; }
+
+    th, td {
+      padding: 11px;
+      text-align: left;
+      border-bottom: 1px solid #edf2ff;
+      font-size: 0.92rem;
+      color: #254483;
+      vertical-align: middle;
+    }
+
+    th {
+      color: #4f659e;
+      font-weight: 700;
+      background: #f9fbff;
+      position: sticky;
+      top: 0;
+      z-index: 1;
+    }
+
+    .actions { display: flex; gap: 6px; }
+
+    .action-btn {
+      border: 1px solid #d8e4ff;
+      background: #f7faff;
+      color: #2450af;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .action-btn.delete { color: #b42318; background: #fff3f2; border-color: #ffd7d2; }
+
+    .chart-section { margin-top: 12px; }
+    .chart-card canvas { width: 100% !important; height: 280px !important; }
+
+    .footer-bar {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .page-btn {
+      border: 1px solid #d7e4ff;
+      background: #fff;
+      color: #2852b2;
+      border-radius: 10px;
+      padding: 7px 10px;
+      font-weight: 700;
+      cursor: pointer;
+      min-width: 38px;
+    }
+
+    .page-btn.active { background: #eaf1ff; }
+    .page-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(12, 27, 71, 0.45);
+      backdrop-filter: blur(2px);
+      display: none;
+      place-items: center;
+      padding: 14px;
+      z-index: 20;
+    }
+
+    .modal-backdrop.open { display: grid; }
+
+    .modal {
+      width: min(760px, 100%);
+      max-height: 90vh;
+      overflow: auto;
+      background: #fff;
+      border-radius: 20px;
+      border: 1px solid #e5ecff;
+      box-shadow: 0 20px 46px rgba(20, 56, 147, 0.3);
+      padding: 16px;
+    }
+
+    .modal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+    }
+
+    .modal-head h2 { margin: 0; font-size: 1.1rem; }
+
+    .field { display: grid; gap: 6px; margin-bottom: 10px; }
+
+    .field label { font-size: 0.84rem; color: #4a629d; font-weight: 600; }
+
+    .field input, .field select, .field textarea {
+      width: 100%;
+      border: 1px solid #dbe5ff;
+      border-radius: 10px;
+      background: #fbfdff;
+      padding: 10px;
+      color: #23417f;
+      outline: none;
+      font-family: inherit;
+      font-size: 0.92rem;
+    }
+
+    .field textarea { min-height: 88px; resize: vertical; }
+
+    .field input:focus, .field select:focus, .field textarea:focus {
+      border-color: #87abff;
+      box-shadow: 0 0 0 3px rgba(46, 102, 255, 0.12);
+    }
+
+    .modal-actions {
+      margin-top: 12px;
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+
+    .list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: #2a4a90;
+      display: grid;
+      gap: 6px;
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 1120px) {
+      .page { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+      .sidebar { position: static; min-height: auto; height: auto; overflow: visible; }
+      .main { height: auto; overflow: visible; }
+      .menu { grid-template-columns: 1fr 1fr; }
+      .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .controls { grid-template-columns: 1fr 1fr; }
+    }
+
+    @media (max-width: 760px) {
+      body { height: auto; overflow: auto; }
+      .stats { grid-template-columns: 1fr; }
+      .controls { grid-template-columns: 1fr; }
+      .menu { grid-template-columns: 1fr; }
+      .header { flex-direction: column; align-items: flex-start; }
+    }
+
+    @media (max-height: 820px) and (min-width: 1121px) {
+      .page { gap: 12px; }
+      .sidebar { padding: 14px 12px; }
+      .main { padding: 12px; }
+      .header { margin-bottom: 10px; }
+      .header h1 { font-size: 1.2rem; }
+      .stats { gap: 8px; margin-bottom: 10px; }
+      .card { padding: 10px; }
+      .kpi-value { font-size: 1.25rem; }
+      .controls { gap: 8px; margin-bottom: 10px; }
+      .search, .select, .date-input { height: 40px; }
+      .bulk-bar { margin-bottom: 8px; }
+      th, td { padding: 8px; font-size: 0.86rem; }
+      .action-btn { padding: 5px 8px; font-size: 0.75rem; }
+      .chart-card canvas { height: 220px !important; }
+      .footer-bar { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <section class="page">
+    <aside class="sidebar">
+      <h3>SIRH</h3>
+      <nav id="menu" class="menu"></nav>
+    </aside>
+
+    <main class="main">
+      <header class="header">
+        <h1>Gestion des départements</h1>
+        <button id="openAddModalBtn" class="btn primary" type="button">+ Add Département</button>
+      </header>
+
+      <section class="stats">
+        <article class="card"><p class="kpi-title">Total Départements</p><p class="kpi-value" id="kpiDepartments">0</p></article>
+        <article class="card"><p class="kpi-title">Total Employés</p><p class="kpi-value" id="kpiEmployees">0</p></article>
+        <article class="card"><p class="kpi-title">Largest Département</p><p class="kpi-value" id="kpiLargest">-</p></article>
+        <article class="card"><p class="kpi-title">New Départements This Month</p><p class="kpi-value" id="kpiNew">0</p></article>
+      </section>
+
+      <section class="controls">
+        <input id="searchInput" class="search" type="text" placeholder="Rechercher un département..." />
+        <select id="managerFilter" class="select"><option value="">Manager</option></select>
+        <select id="sizeFilter" class="select">
+          <option value="">Département size</option>
+          <option value="small">Small (<= 7)</option>
+          <option value="medium">Medium (8 - 12)</option>
+          <option value="large">Large (13+)</option>
+        </select>
+        <input id="creationDateFilter" class="date-input" type="date" />
+      </section>
+
+      <div class="bulk-bar">
+        <div id="selectedInfo" class="kpi-title">0 selected</div>
+        <div class="bulk-actions">
+          <button id="deleteSelectedBtn" class="btn" type="button">Supprimer la sélection</button>
+          <button id="exportBtn" class="btn" type="button">Export Départements</button>
+        </div>
+      </div>
+
+      <section class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th><input id="selectAll" type="checkbox" /></th>
+              <th>Département Nom</th>
+              <th>Manager</th>
+              <th>Employés Count</th>
+              <th>Date de création</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="departmentsTbody"></tbody>
+        </table>
+      </section>
+
+      <section class="chart-section card chart-card">
+        <h2 style="margin:0 0 10px;font-size:1rem;">Employés per Département</h2>
+        <canvas id="deptChart"></canvas>
+      </section>
+
+      <div class="footer-bar">
+        <button id="prevBtn" class="page-btn" type="button">&lt; Previous</button>
+        <button class="page-btn" data-page="1" type="button">1</button>
+        <button class="page-btn" data-page="2" type="button">2</button>
+        <button class="page-btn" data-page="3" type="button">3</button>
+        <button id="nextBtn" class="page-btn" type="button">Next &gt;</button>
+      </div>
+    </main>
+  </section>
+
+  <div id="addModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Add Département</h2>
+        <button id="closeAddBtn" class="btn" type="button">Fermer</button>
+      </div>
+      <form id="departmentForm" novalidate>
+        <div class="field"><label for="deptNom">Département Nom</label><input id="deptNom" required /></div>
+        <div class="field"><label for="deptManager">Manager</label><input id="deptManager" required /></div>
+        <div class="field"><label for="deptDescription">Description</label><textarea id="deptDescription" required></textarea></div>
+        <div class="field"><label for="deptEmployeesCount">Number of Employés</label><input id="deptEmployeesCount" type="number" value="0" readonly /></div>
+        <div class="field"><label for="deptCreationDate">Creation Date</label><input id="deptCreationDate" type="date" required /></div>
+        <div class="modal-actions">
+          <button id="cancelAddBtn" class="btn" type="button">Annuler</button>
+          <button class="btn primary" type="submit">Enregistrer Département</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="detailsModalBackdrop" class="modal-backdrop" aria-hidden="true">
+    <div class="modal">
+      <div class="modal-head">
+        <h2>Département Details</h2>
+        <button id="closeDetailsBtn" class="btn" type="button">Fermer</button>
+      </div>
+      <div class="field"><label>Département name</label><input id="viewNom" readonly /></div>
+      <div class="field"><label>Manager</label><input id="viewManager" readonly /></div>
+      <div class="field"><label>Employee count</label><input id="viewCount" readonly /></div>
+      <div class="field"><label>Description</label><textarea id="viewDescription" readonly></textarea></div>
+      <div class="field">
+        <label>Employés in this department</label>
+        <ul id="viewEmployeesList" class="list"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      window.__DEPARTMENTS_NATIVE_DB = true;
+      if (sessionStorage.getItem('sirh_logged_in') !== '1') {
+        window.location.href = './index.html';
+        return;
+      }
+
+      const state = {
+        page: 1,
+        pageSize: 5,
+        selected: new Set(),
+        chart: null,
+        departments: [
+          {
+            id: 1,
+            name: 'Human Resources',
+            manager: 'Sara Ali',
+            employeesCount: 8,
+            createdDate: '2023-01-12',
+            description: 'HR operations, recruitment, and employee engagement.',
+            employees: [
+              { name: 'Sara Ali', role: 'HR Manager' },
+              { name: 'Noura Aziz', role: 'Talent Specialist' },
+              { name: 'Karim Raji', role: 'HR Officer' }
+            ]
+          },
+          {
+            id: 2,
+            name: 'IT',
+            manager: 'Ahmed Omar',
+            employeesCount: 15,
+            createdDate: '2022-05-03',
+            description: 'Digital platforms, infrastructure, and software development.',
+            employees: [
+              { name: 'Ahmed Omar', role: 'Lead Developer' },
+              { name: 'Samir Haddad', role: 'Backend Developer' },
+              { name: 'Lina Salim', role: 'QA Engineer' }
+            ]
+          },
+          {
+            id: 3,
+            name: 'Finance',
+            manager: 'Lina Karim',
+            employeesCount: 6,
+            createdDate: '2022-07-20',
+            description: 'Budget planning, payroll monitoring, and compliance reporting.',
+            employees: [
+              { name: 'Lina Karim', role: 'Senior Accountant' },
+              { name: 'Salim Nouri', role: 'Financial Analyst' }
+            ]
+          },
+          {
+            id: 4,
+            name: 'Marketing',
+            manager: 'Omar Idrissi',
+            employeesCount: 10,
+            createdDate: '2024-03-11',
+            description: 'Brand visibility, digital campaigns, and communication.',
+            employees: [
+              { name: 'Omar Idrissi', role: 'Marketing Lead' },
+              { name: 'Hajar Ali', role: 'Content Specialist' }
+            ]
+          },
+          {
+            id: 5,
+            name: 'Operations',
+            manager: 'Imane Rami',
+            employeesCount: 12,
+            createdDate: '2024-11-02',
+            description: 'Operational delivery and cross-department coordination.',
+            employees: [
+              { name: 'Imane Rami', role: 'Operations Manager' }
+            ]
+          },
+          {
+            id: 6,
+            name: 'Sales',
+            manager: 'Yassine Ben',
+            employeesCount: 9,
+            createdDate: '2026-03-02',
+            description: 'Sales strategy, account management, and pipeline growth.',
+            employees: [
+              { name: 'Yassine Ben', role: 'Sales Manager' }
+            ]
+          }
+        ]
+      };
+
+      const menuItems = ['Tableau de bord', 'Employés', 'Départements', 'Présence', 'Gestion des congés', 'Paie', 'Rapports', 'Paramètres', 'Déconnexion'];
+
+      const menu = document.getElementById('menu');
+      const searchInput = document.getElementById('searchInput');
+      const managerFilter = document.getElementById('managerFilter');
+      const sizeFilter = document.getElementById('sizeFilter');
+      const creationDateFilter = document.getElementById('creationDateFilter');
+      const tbody = document.getElementById('departmentsTbody');
+      const selectAll = document.getElementById('selectAll');
+      const selectedInfo = document.getElementById('selectedInfo');
+      const deleteSelectedBtn = document.getElementById('deleteSelectedBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const prevBtn = document.getElementById('prevBtn');
+      const nextBtn = document.getElementById('nextBtn');
+      const kpiDepartments = document.getElementById('kpiDepartments');
+      const kpiEmployees = document.getElementById('kpiEmployees');
+      const kpiLargest = document.getElementById('kpiLargest');
+      const kpiNew = document.getElementById('kpiNew');
+
+      const addModalBackdrop = document.getElementById('addModalBackdrop');
+      const openAddModalBtn = document.getElementById('openAddModalBtn');
+      const closeAddBtn = document.getElementById('closeAddBtn');
+      const cancelAddBtn = document.getElementById('cancelAddBtn');
+      const departmentForm = document.getElementById('departmentForm');
+
+      const detailsModalBackdrop = document.getElementById('detailsModalBackdrop');
+      const closeDetailsBtn = document.getElementById('closeDetailsBtn');
+      const viewNom = document.getElementById('viewNom');
+      const viewManager = document.getElementById('viewManager');
+      const viewCount = document.getElementById('viewCount');
+      const viewDescription = document.getElementById('viewDescription');
+      const viewEmployeesList = document.getElementById('viewEmployeesList');
+      const API_BASE = window.location.protocol === 'file:' ? 'http://localhost:3002' : '';
+
+      async function fetchDepartmentsFromDb() {
+        const response = await fetch(API_BASE + '/api/departments');
+        if (!response.ok) throw new Error('Échoué to load departments from DB');
+        const rows = await response.json();
+        return rows.map(function (row) {
+          return {
+            id: Number(row.id),
+            name: row.name,
+            manager: row.manager_name || '-',
+            employeesCount: Number(row.employees_count || 0),
+            createdDate: String(row.created_at).slice(0, 10),
+            description: '',
+            employees: []
+          };
+        });
+      }
+
+      function renderMenu() {
+        menu.innerHTML = '';
+        menuItems.forEach(function (item) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'menu-item' + (item === 'Départements' ? ' active' : '');
+          btn.textContent = item;
+          btn.addEventListener('click', function () {
+            if (item === 'Tableau de bord') window.location.href = './dashboard.html';
+            if (item === 'Employés') window.location.href = './employees.html';
+            if (item === 'Départements') window.location.href = './departments.html';
+            if (item === 'Présence') window.location.href = './attendance.html';
+            if (item === 'Gestion des congés') window.location.href = './leave-management.html';
+            if (item === 'Paie') window.location.href = './payroll.html';
+            if (item === 'Rapports') window.location.href = './reports.html';
+            if (item === 'Paramètres') window.location.href = './settings.html';
+            if (item === 'Déconnexion') {
+              sessionStorage.clear();
+              window.location.href = './index.html';
+            }
+          });
+          menu.appendChild(btn);
+        });
+      }
+
+      function classifySize(count) {
+        if (count <= 7) return 'small';
+        if (count <= 12) return 'medium';
+        return 'large';
+      }
+
+      function filteredDepartments() {
+        const q = searchInput.value.trim().toLowerCase();
+        const manager = managerFilter.value;
+        const size = sizeFilter.value;
+        const creation = creationDateFilter.value;
+
+        return state.departments.filter(function (d) {
+          const matchSearch = !q || d.name.toLowerCase().includes(q) || d.manager.toLowerCase().includes(q);
+          const matchManager = !manager || d.manager === manager;
+          const matchSize = !size || classifySize(d.employeesCount) === size;
+          const matchCreation = !creation || d.createdDate === creation;
+          return matchSearch && matchManager && matchSize && matchCreation;
+        });
+      }
+
+      function updateManagerFilter() {
+        const current = managerFilter.value;
+        const managers = Array.from(new Set(state.departments.map(function (d) { return d.manager; }))).sort();
+        managerFilter.innerHTML = '<option value="">Manager</option>';
+        managers.forEach(function (m) {
+          const opt = document.createElement('option');
+          opt.value = m;
+          opt.textContent = m;
+          managerFilter.appendChild(opt);
+        });
+        if (managers.includes(current)) managerFilter.value = current;
+      }
+
+      function updateStats() {
+        const all = state.departments;
+        const totalDépartements = all.length;
+        const totalEmployees = all.reduce(function (sum, d) { return sum + d.employeesCount; }, 0);
+        const largest = all.reduce(function (acc, d) { return d.employeesCount > acc.employeesCount ? d : acc; }, all[0] || { name: '-', employeesCount: 0 });
+        const now = new Date();
+        const newThisMonth = all.filter(function (d) {
+          const date = new Date(d.createdDate);
+          return date.getFullYear() === now.getFullYear() && date.getMonth() === now.getMonth();
+        }).length;
+
+        kpiDepartments.textContent = String(totalDépartements);
+        kpiEmployees.textContent = String(totalEmployees);
+        kpiLargest.textContent = largest.name + ' (' + largest.employeesCount + ')';
+        kpiNew.textContent = String(newThisMonth);
+      }
+
+      function updatePagination(totalFiltered) {
+        const totalPages = Math.max(1, Math.ceil(totalFiltered / state.pageSize));
+        if (state.page > totalPages) state.page = totalPages;
+
+        document.querySelectorAll('[data-page]').forEach(function (btn) {
+          const page = Number(btn.dataset.page);
+          btn.classList.toggle('active', page === state.page);
+        });
+
+        prevBtn.disabled = state.page <= 1;
+        nextBtn.disabled = state.page >= totalPages;
+      }
+
+      function updateSelectedInfo() {
+        selectedInfo.textContent = state.selected.size + ' selected';
+      }
+
+      function renderTable() {
+        const filtered = filteredDepartments();
+        updatePagination(filtered.length);
+
+        const start = (state.page - 1) * state.pageSize;
+        const rows = filtered.slice(start, start + state.pageSize);
+
+        tbody.innerHTML = '';
+
+        if (!rows.length) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = '<td colspan="6" style="text-align:center;color:#6f7da6;">No departments found.</td>';
+          tbody.appendChild(tr);
+          return;
+        }
+
+        rows.forEach(function (d) {
+          const tr = document.createElement('tr');
+          tr.innerHTML = [
+            '<td><input type="checkbox" data-select-id="' + d.id + '" ' + (state.selected.has(d.id) ? 'checked' : '') + ' /></td>',
+            '<td>' + d.name + '</td>',
+            '<td>' + d.manager + '</td>',
+            '<td>' + d.employeesCount + '</td>',
+            '<td>' + new Date(d.createdDate).toLocaleDateString('en-GB') + '</td>',
+            '<td><div class="actions"><button class="action-btn" data-action="view" data-id="' + d.id + '">Voir</button><button class="action-btn" data-action="edit" data-id="' + d.id + '">Modifier</button><button class="action-btn delete" data-action="delete" data-id="' + d.id + '">Supprimer</button></div></td>'
+          ].join('');
+          tbody.appendChild(tr);
+        });
+
+        updateSelectedInfo();
+      }
+
+      function renderChart() {
+        if (state.chart) state.chart.destroy();
+
+        const labels = state.departments.map(function (d) { return d.name; });
+        const values = state.departments.map(function (d) { return d.employeesCount; });
+
+        state.chart = new Chart(document.getElementById('deptChart'), {
+          type: 'bar',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: 'Employés per Département',
+              data: values,
+              backgroundColor: ['#2e66ff', '#5c8bff', '#7ea2ff', '#a7c1ff', '#c4d7ff', '#d7e4ff'],
+              borderRadius: 10
+            }]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+
+      function openAddModal() {
+        addModalBackdrop.classList.add('open');
+        addModalBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeAddModal() {
+        addModalBackdrop.classList.remove('open');
+        addModalBackdrop.setAttribute('aria-hidden', 'true');
+        departmentForm.reset();
+        document.getElementById('deptEmployeesCount').value = '0';
+      }
+
+      function openDetailsModal(dept) {
+        viewNom.value = dept.name;
+        viewManager.value = dept.manager;
+        viewCount.value = String(dept.employeesCount);
+        viewDescription.value = dept.description;
+        viewEmployeesList.innerHTML = '';
+
+        dept.employees.forEach(function (emp) {
+          const li = document.createElement('li');
+          li.textContent = emp.name + ' | ' + emp.role;
+          viewEmployeesList.appendChild(li);
+        });
+
+        detailsModalBackdrop.classList.add('open');
+        detailsModalBackdrop.setAttribute('aria-hidden', 'false');
+      }
+
+      function closeDetailsModal() {
+        detailsModalBackdrop.classList.remove('open');
+        detailsModalBackdrop.setAttribute('aria-hidden', 'true');
+      }
+
+      function exportDepartments() {
+        const headers = ['Département Nom', 'Manager', 'Employés Count', 'Date de création'];
+        const rows = state.departments.map(function (d) { return [d.name, d.manager, d.employeesCount, d.createdDate]; });
+        const csv = [headers].concat(rows).map(function (line) {
+          return line.map(function (v) { return '"' + String(v).replace(/"/g, '""') + '"'; }).join(',');
+        }).join('\n');
+
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = 'departments_export.csv';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      }
+
+      searchInput.addEventListener('input', function () { state.page = 1; renderTable(); });
+      managerFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+      sizeFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+      creationDateFilter.addEventListener('change', function () { state.page = 1; renderTable(); });
+
+      selectAll.addEventListener('change', function () {
+        const currentRows = filteredDepartments().slice((state.page - 1) * state.pageSize, state.page * state.pageSize);
+        currentRows.forEach(function (d) {
+          if (selectAll.checked) state.selected.add(d.id);
+          else state.selected.delete(d.id);
+        });
+        renderTable();
+      });
+
+      tbody.addEventListener('change', function (event) {
+        const id = Number(event.target.getAttribute('data-select-id'));
+        if (!id) return;
+        if (event.target.checked) state.selected.add(id);
+        else state.selected.delete(id);
+        updateSelectedInfo();
+      });
+
+      tbody.addEventListener('click', function (event) {
+        const action = event.target.getAttribute('data-action');
+        const id = Number(event.target.getAttribute('data-id'));
+        if (!action || !id) return;
+
+        const dept = state.departments.find(function (d) { return d.id === id; });
+        if (!dept) return;
+
+        if (action === 'view') {
+          openDetailsModal(dept);
+          return;
+        }
+
+        if (action === 'edit') {
+          alert('Modifier action for ' + dept.name + ' (demo).');
+          return;
+        }
+
+        if (action === 'delete') {
+          state.departments = state.departments.filter(function (d) { return d.id !== id; });
+          state.selected.delete(id);
+          updateManagerFilter();
+          updateStats();
+          renderTable();
+          renderChart();
+        }
+      });
+
+      deleteSelectedBtn.addEventListener('click', function () {
+        if (!state.selected.size) return;
+        state.departments = state.departments.filter(function (d) { return !state.selected.has(d.id); });
+        state.selected.clear();
+        updateManagerFilter();
+        updateStats();
+        renderTable();
+        renderChart();
+      });
+
+      exportBtn.addEventListener('click', exportDepartments);
+
+      document.querySelectorAll('[data-page]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          state.page = Number(btn.dataset.page);
+          renderTable();
+        });
+      });
+
+      prevBtn.addEventListener('click', function () {
+        if (state.page > 1) {
+          state.page -= 1;
+          renderTable();
+        }
+      });
+
+      nextBtn.addEventListener('click', function () {
+        state.page += 1;
+        renderTable();
+      });
+
+      openAddModalBtn.addEventListener('click', openAddModal);
+      closeAddBtn.addEventListener('click', closeAddModal);
+      cancelAddBtn.addEventListener('click', closeAddModal);
+      addModalBackdrop.addEventListener('click', function (event) {
+        if (event.target === addModalBackdrop) closeAddModal();
+      });
+
+      closeDetailsBtn.addEventListener('click', closeDetailsModal);
+      detailsModalBackdrop.addEventListener('click', function (event) {
+        if (event.target === detailsModalBackdrop) closeDetailsModal();
+      });
+
+      departmentForm.addEventListener('submit', async function (event) {
+        event.preventDefault();
+
+        const deptNom = document.getElementById('deptNom').value.trim();
+        const deptManager = document.getElementById('deptManager').value.trim();
+        const deptDescription = document.getElementById('deptDescription').value.trim();
+        const deptCreationDate = document.getElementById('deptCreationDate').value;
+
+        if (!deptNom || !deptManager || !deptDescription || !deptCreationDate) {
+          alert('Veuillez remplir tous les champs obligatoires.');
+          return;
+        }
+
+        try {
+          const saveResponse = await fetch(API_BASE + '/api/departments', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              name: deptNom,
+              managerNom: deptManager,
+              description: deptDescription,
+              creationDate: deptCreationDate
+            })
+          });
+          if (!saveResponse.ok) {
+            throw new Error('DB save failed');
+          }
+          state.departments = await fetchDepartmentsFromDb();
+        } catch (_err) {
+          alert('Échoué to save to database. Please check backend/API.');
+          return;
+        }
+
+        state.page = 1;
+        updateManagerFilter();
+        updateStats();
+        renderTable();
+        renderChart();
+        closeAddModal();
+      });
+
+      async function init() {
+        renderMenu();
+        try {
+          state.departments = await fetchDepartmentsFromDb();
+        } catch (_err) {
+          alert('Could not load departments from DB. Open via http://localhost:3002/departments.html');
+        }
+        updateManagerFilter();
+        updateStats();
+        renderTable();
+        renderChart();
+      }
+
+      init();
+    })();
+  </script>
+  <script src="./js/db-sync.js"></script>
+</body>
+</html>
+
+
+
+
+
+
+
+
+
